@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>元素周期表</title>
+    <style>
+        /* ---------------------------------------------------- */
+        /* 全体レイアウトの調整（中央寄せ） */
+        /* ---------------------------------------------------- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f0f5;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            /* Flexboxで中央配置を実現 */
+            display: flex;
+            justify-content: center; /* 水平中央 */
+            align-items: center; /* 垂直中央 */
+            overflow-y: auto; /* コンテンツが画面より大きい場合にスクロール可能にする */
+            position: relative;
+        }
+        
+        /* スタート画面のコンテナ */
+        #start-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #f0f0f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+        }
+
+        #start-button {
+            padding: 20px 40px;
+            font-size: 2.5em;
+            font-weight: bold;
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        #start-button:hover {
+            background-color: #0056b3;
+            transform: translateY(-2px);
+        }
+        #start-button:active {
+            transform: translateY(0);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        #start-screen h1 {
+            color: #1a73e8;
+            font-size: 3em;
+            margin-bottom: 30px;
+        }
+        
+        /* スペースキーのガイドテキスト */
+        #start-guide {
+            margin-top: 20px;
+            font-size: 1.2em;
+            color: #444;
+        }
+
+
+        /* メインコンテナ: 周期表とコントロールを格納 (デフォルトは非表示) */
+        #main-quiz-wrapper {
+            display: none; /* デフォルトで非表示にする */
+            gap: 20px; 
+            padding: 20px;
+            max-width: fit-content;
+        }
+
+        /* コントロール全体を囲むコンテナ (右側) */
+        #control-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+
+        /* ---------------------------------------------------- */
+        /* 周期表エリア (左側) */
+        /* ---------------------------------------------------- */
+        .periodic-table-container {
+            border: 3px solid #1a73e8; 
+            padding: 20px; 
+            background-color: #ffffff; 
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2); 
+            width: fit-content; 
+            height: fit-content; 
+            min-height: 480px; 
+            position: relative; 
+            padding-top: 40px; /* 族番号のための上部余白 */
+            padding-left: 40px; /* 周期番号のための左部余白 */
+        }
+        
+        /* 族（列）番号のコンテナ */
+        .group-numbers {
+            position: absolute;
+            top: 15px; /* 周期表の枠上部近く */
+            left: 40px; /* 周期番号の幅に合わせる */
+            display: grid;
+            grid-template-columns: repeat(18, 40px); 
+            gap: 4px; 
+        }
+        .group-number {
+            text-align: center;
+            font-weight: bold;
+            font-size: 0.9em;
+            color: #1a73e8;
+        }
+
+        /* 周期（行）番号のコンテナ */
+        .period-numbers {
+            position: absolute;
+            top: 40px; /* 族番号の高さと周期表のpaddingに合わせる */
+            left: 10px; 
+            display: grid;
+            grid-template-rows: repeat(7, 40px);
+            gap: 4px;
+        }
+        .period-number {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 25px;
+            font-weight: bold;
+            font-size: 0.9em;
+            color: #d90000;
+        }
+
+        .periodic-table {
+            display: grid;
+            grid-template-columns: repeat(18, 40px); 
+            grid-template-rows: repeat(7, 40px);
+            gap: 4px; 
+            border: none; 
+            padding: 0;
+            background-color: transparent; 
+        }
+        
+        .element-cell, .lan-act-cell {
+            width: 40px;
+            height: 40px;
+            border: 1px solid #aaa; 
+            background-color: #e0e0e0; 
+            box-sizing: border-box; 
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+        .element-cell:hover, .lan-act-cell:hover { background-color: #c0c0c0; }
+        .selected-cell { border: 3px solid #1a73e8; background-color: #d1e5ff; } 
+        
+        .correct-cell { 
+            background-color: #64dd17 !important; /* 正解時：明るい緑 */
+        }
+        /* 誤答時：正解時と同じ背景色に変更 */
+        .incorrect-cell { 
+            background-color: #64dd17 !important; /* 誤答時：明るい緑 */
+        } 
+
+        .correct-symbol { color: #1a73e8; } 
+        .incorrect-symbol { color: #d90000; } /* 誤答時は赤字のまま */
+
+        /* 周期表の配置調整用の隙間セル */
+        .p1-gap { grid-column: 2 / span 16; }
+        .p2-gap { grid-column: 3 / span 10; }
+        .p3-gap { grid-column: 3 / span 10; }
+        .lan-act-spacer { height: 20px; grid-column: 1 / -1; background-color: transparent; }
+        
+        /* ランタノイド/アクチノイドのコンテナ */
+        .lan-act-wrapper { 
+            width: fit-content; 
+            margin: 20px auto 0;
+            display: flex; /* Flexboxで番号と表を並べる */
+            align-items: center;
+        }
+        
+        /* 欄外の周期番号 6, 7 および系列名 のコンテナ */
+        .lan-act-numbers {
+            display: flex;
+            flex-direction: column;
+            gap: 4px; 
+        }
+
+        /* 欄外の周期番号 6, 7 の見た目 */
+        .lan-act-period-number {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 25px;
+            height: 40px; 
+            font-weight: bold;
+            font-size: 0.9em;
+            color: #d90000;
+        }
+
+        /* 欄外のシリーズ名 (ランタノイド、アクチノイド) の見た目 */
+        .lan-act-series-name {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 70px; /* シリーズ名用の幅を確保 */
+            height: 40px; 
+            font-size: 0.7em; 
+            font-weight: bold;
+            color: #1a73e8;
+            margin-right: 4px; /* 表との隙間 */
+            text-align: right;
+            writing-mode: horizontal-tb; /* 通常の横書き */
+            white-space: nowrap; /* 折り返さない */
+        }
+
+
+        .lan-act-table {
+            display: grid;
+            grid-template-rows: 40px 40px; 
+            grid-template-columns: repeat(16, 40px); 
+            gap: 4px;
+        }
+        .lan-act-gap {
+            width: 40px;
+            height: 40px;
+            background-color: transparent; 
+            border: none; 
+        }
+
+        /* ---------------------------------------------------- */
+        /* 正誤表示オーバーレイのスタイル */
+        /* ---------------------------------------------------- */
+        #result-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none; 
+            align-items: center;
+            justify-content: center;
+            pointer-events: none; 
+            z-index: 10; 
+            background-color: rgba(255, 255, 255, 0.5); 
+        }
+
+        #result-overlay p {
+            font-size: 150px; 
+            font-weight: 900;
+            opacity: 0.9;
+            margin: 0;
+            text-shadow: 5px 5px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .show-correct p {
+            color: #1a73e8; 
+        }
+
+        .show-incorrect p {
+            color: #d90000; 
+        }
+
+        /* ---------------------------------------------------- */
+        /* 元素記号エリア (右上の問題表示) */
+        /* ---------------------------------------------------- */
+        #symbol-box {
+            background-color: #fff;
+            padding: 15px; 
+            border-radius: 8px; 
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            width: 280px; 
+            height: 150px; 
+
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #question-symbol {
+            font-size: 6em; 
+            font-weight: bold;
+            color: #d90000;
+            margin: 0;
+            padding: 0;
+            line-height: 1;
+        }
+
+        /* タイムリミット表示 */
+        #time-display {
+            width: 100%;
+            text-align: center;
+            margin-top: 10px;
+        }
+        #time-left {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #1a73e8;
+        }
+        .time-critical {
+            color: #d90000 !important;
+            animation: pulse 0.5s infinite alternate;
+        }
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+
+
+        /* ---------------------------------------------------- */
+        /* 解答コントロールエリア (右下のコントロール) */
+        /* ---------------------------------------------------- */
+        #quiz-controls-container {
+            background-color: #fff;
+            padding: 15px; 
+            border-radius: 8px; 
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            width: 280px; 
+            flex-grow: 1; /* 残りの高さを埋める */
+        }
+        
+        #quiz-controls {
+            width: 100%;
+        }
+
+        #instruction {
+            margin: 0 0 10px 0;
+            font-size: 1em;
+            color: #444;
+            min-height: 40px; 
+            text-align: center;
+        }
+        
+        #name-input-container {
+            margin: 0 0 10px 0;
+            display: flex;
+            flex-direction: column; 
+            gap: 10px;
+        }
+
+        #name-input {
+            padding: 8px;
+            font-size: 1em;
+            flex-grow: 1; 
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        #check-name-button {
+            padding: 8px 12px;
+            font-size: 1em; 
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        #check-name-button:hover { background-color: #0056b3; }
+        #check-name-button:disabled { background-color: #999; cursor: not-allowed; }
+
+
+        #feedback {
+            padding: 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            min-height: 30px;
+            font-size: 0.9em;
+            text-align: center;
+            margin-bottom: 10px; 
+        }
+
+        .correct { background-color: #e6ffe6; color: #008000; }
+        .incorrect { background-color: #ffe6e6; color: #cc0000; }
+
+        /* ---------------------------------------------------- */
+        /* スコアボードのスタイル */
+        /* ---------------------------------------------------- */
+        #score-board {
+            display: flex;
+            justify-content: space-around;
+            padding: 10px;
+            border-top: 1px solid #eee;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .score-item {
+            font-size: 1.1em;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+
+        .score-label {
+            display: block;
+            font-size: 0.8em;
+            font-weight: normal;
+            color: #666;
+            margin-top: 2px;
+        }
+
+        #correct-count { color: #1a73e8; } 
+        #incorrect-count { color: #d90000; } 
+
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <h1>元素周期表 クイズ</h1>
+        <button id="start-button">スタート</button>
+        <p id="start-guide">または スペースキー を押してください</p>
+    </div>
+
+    <div id="main-quiz-wrapper">
+
+        <div class="periodic-table-container" id="periodic-table-container">
+            
+            <div class="group-numbers">
+                <div class="group-number">1</div><div class="group-number">2</div>
+                <div class="group-number">3</div><div class="group-number">4</div><div class="group-number">5</div><div class="group-number">6</div>
+                <div class="group-number">7</div><div class="group-number">8</div><div class="group-number">9</div><div class="group-number">10</div>
+                <div class="group-number">11</div><div class="group-number">12</div><div class="group-number">13</div><div class="group-number">14</div>
+                <div class="group-number">15</div><div class="group-number">16</div><div class="group-number">17</div><div class="group-number">18</div>
+            </div>
+
+            <div class="period-numbers">
+                <div class="period-number">1</div>
+                <div class="period-number">2</div>
+                <div class="period-number">3</div>
+                <div class="period-number">4</div>
+                <div class="period-number">5</div>
+                <div class="period-number">6</div>
+                <div class="period-number">7</div>
+            </div>
+
+
+            <div id="result-overlay"><p></p></div>
+
+            <div class="periodic-table">
+                <div class="element-cell" id="E1"></div><div class="p1-gap"></div><div class="element-cell" id="E2"></div>
+                <div class="element-cell" id="E3"></div><div class="element-cell" id="E4"></div><div class="p2-gap"></div><div class="element-cell" id="E5"></div><div class="element-cell" id="E6"></div><div class="element-cell" id="E7"></div><div class="element-cell" id="E8"></div><div class="element-cell" id="E9"></div><div class="element-cell" id="E10"></div>
+                <div class="element-cell" id="E11"></div><div class="element-cell" id="E12"></div><div class="p3-gap"></div><div class="element-cell" id="E13"></div><div class="element-cell" id="E14"></div><div class="element-cell" id="E15"></div><div class="element-cell" id="E16"></div><div class="element-cell" id="E17"></div><div class="element-cell" id="E18"></div>
+                <div class="element-cell" id="E19"></div><div class="element-cell" id="E20"></div><div class="element-cell" id="E21"></div><div class="element-cell" id="E22"></div><div class="element-cell" id="E23"></div><div class="element-cell" id="E24"></div><div class="element-cell" id="E25"></div><div class="element-cell" id="E26"></div><div class="element-cell" id="E27"></div><div class="element-cell" id="E28"></div><div class="element-cell" id="E29"></div><div class="element-cell" id="E30"></div><div class="element-cell" id="E31"></div><div class="element-cell" id="E32"></div><div class="element-cell" id="E33"></div><div class="element-cell" id="E34"></div><div class="element-cell" id="E35"></div><div class="element-cell" id="E36"></div>
+                <div class="element-cell" id="E37"></div><div class="element-cell" id="E38"></div><div class="element-cell" id="E39"></div><div class="element-cell" id="E40"></div><div class="element-cell" id="E41"></div><div class="element-cell" id="E42"></div><div class="element-cell" id="E43"></div><div class="element-cell" id="E44"></div><div class="element-cell" id="E45"></div><div class="element-cell" id="E46"></div><div class="element-cell" id="E47"></div><div class="element-cell" id="E48"></div><div class="element-cell" id="E49"></div><div class="element-cell" id="E50"></div><div class="element-cell" id="E51"></div><div class="element-cell" id="E52"></div><div class="element-cell" id="E53"></div><div class="element-cell" id="E54"></div>
+                <div class="element-cell" id="E55"></div><div class="element-cell" id="E56"></div><div class="element-cell" id="E57_L"></div> 
+                <div class="element-cell" id="E72"></div><div class="element-cell" id="E73"></div><div class="element-cell" id="E74"></div><div class="element-cell" id="E75"></div><div class="element-cell" id="E76"></div><div class="element-cell" id="E77"></div><div class="element-cell" id="E78"></div><div class="element-cell" id="E79"></div><div class="element-cell" id="E80"></div><div class="element-cell" id="E81"></div><div class="element-cell" id="E82"></div><div class="element-cell" id="E83"></div><div class="element-cell" id="E84"></div><div class="element-cell" id="E85"></div><div class="element-cell" id="E86"></div> 
+                <div class="element-cell" id="E87"></div><div class="element-cell" id="E88"></div><div class="element-cell" id="E89_A"></div>
+                <div class="element-cell" id="E104"></div><div class="element-cell" id="E105"></div><div class="element-cell" id="E106"></div><div class="element-cell" id="E107"></div><div class="element-cell" id="E108"></div><div class="element-cell" id="E109"></div><div class="element-cell" id="E110"></div><div class="element-cell" id="E111"></div><div class="element-cell" id="E112"></div><div class="element-cell" id="E113"></div><div class="element-cell" id="E114"></div><div class="element-cell" id="E115"></div><div class="element-cell" id="E116"></div><div class="element-cell" id="E117"></div><div class="element-cell" id="E118"></div> 
+                
+                <div class="lan-act-spacer"></div>
+            </div> 
+
+            <div class="lan-act-wrapper">
+                <div class="lan-act-numbers">
+                    <div class="lan-act-period-number">6</div>
+                    <div class="lan-act-period-number">7</div>
+                </div>
+                <div class="lan-act-numbers">
+                    <div class="lan-act-series-name">ランタノイド</div>
+                    <div class="lan-act-series-name">アクチノイド</div>
+                </div>
+                <div class="lan-act-table">
+                    <div class="lan-act-gap"></div> <div class="lan-act-gap"></div> 
+                    <div class="lan-act-cell" id="E58"></div><div class="lan-act-cell" id="E59"></div><div class="lan-act-cell" id="E60"></div><div class="lan-act-cell" id="E61"></div><div class="lan-act-cell" id="E62"></div><div class="lan-act-cell" id="E63"></div><div class="lan-act-cell" id="E64"></div><div class="lan-act-cell" id="E65"></div><div class="lan-act-cell" id="E66"></div><div class="lan-act-cell" id="E67"></div><div class="lan-act-cell" id="E68"></div><div class="lan-act-cell" id="E69"></div><div class="lan-act-cell" id="E70"></div><div class="lan-act-cell" id="E71"></div>
+                    <div class="lan-act-gap"></div> <div class="lan-act-gap"></div> 
+                    <div class="lan-act-cell" id="E90"></div><div class="lan-act-cell" id="E91"></div><div class="lan-act-cell" id="E92"></div><div class="lan-act-cell" id="E93"></div><div class="lan-act-cell" id="E94"></div><div class="lan-act-cell" id="E95"></div><div class="lan-act-cell" id="E96"></div><div class="lan-act-cell" id="E97"></div><div class="lan-act-cell" id="E98"></div><div class="lan-act-cell" id="E99"></div><div class="lan-act-cell" id="E100"></div><div class="lan-act-cell" id="E101"></div><div class="lan-act-cell" id="E102"></div><div class="lan-act-cell" id="E103"></div>
+                </div> 
+            </div> 
+
+        </div> 
+        
+        <div id="control-panel">
+            
+            <div id="symbol-box">
+                <p id="question-symbol">H</p>
+                <div id="time-display">残り時間: <span id="time-left">15</span> 秒</div>
+            </div>
+
+            <div id="quiz-controls-container">
+                <div id="quiz-controls">
+                    <p id="instruction">元素記号 (<span id="current-symbol">H</span>) の元素名を入力し、対応するマスをクリックした後、決定ボタンを押してください。</p>
+                    
+                    <div id="name-input-container">
+                        <input type="text" id="name-input" placeholder="元素名を入力 (日本語)">
+                        <button id="check-name-button">決定</button>
+                    </div>
+
+                    <div id="feedback"></div>
+
+                    <div id="score-board">
+                        <div class="score-item">
+                            <span id="correct-count">0</span>
+                            <span class="score-label">正解数</span>
+                        </div>
+                        <div class="score-item">
+                            <span id="incorrect-count">0</span>
+                            <span class="score-label">誤答数</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div> 
+    </div>
+    <script>
+        const elements = [
+            { num: 1, symbol: 'H', name: '水素', id: 'E1' }, { num: 2, symbol: 'He', name: 'ヘリウム', id: 'E2' },
+            { num: 3, symbol: 'Li', name: 'リチウム', id: 'E3' }, { num: 4, symbol: 'Be', name: 'ベリリウム', id: 'E4' },
+            { num: 5, symbol: 'B', name: 'ホウ素', id: 'E5' }, { num: 6, symbol: 'C', name: '炭素', id: 'E6' }, 
+            { num: 7, symbol: 'N', name: '窒素', id: 'E7' }, { num: 8, symbol: 'O', name: '酸素', id: 'E8' },
+            { num: 9, symbol: 'F', name: 'フッ素', id: 'E9' }, { num: 10, symbol: 'Ne', name: 'ネオン', id: 'E10' },
+            { num: 11, symbol: 'Na', name: 'ナトリウム', id: 'E11' }, { num: 12, symbol: 'Mg', name: 'マグネシウム', id: 'E12' },
+            { num: 13, symbol: 'Al', name: 'アルミニウム', id: 'E13' }, { num: 14, symbol: 'Si', name: 'ケイ素', id: 'E14' },
+            { num: 15, symbol: 'P', name: 'リン', id: 'E15' }, { num: 16, symbol: 'S', name: '硫黄', id: 'E16' },
+            { num: 17, symbol: 'Cl', name: '塩素', id: 'E17' }, { num: 18, symbol: 'Ar', name: 'アルゴン', id: 'E18' },
+            
+            { num: 19, symbol: 'K', name: 'カリウム', id: 'E19' }, { num: 20, symbol: 'Ca', name: 'カルシウム', id: 'E20' }, { num: 21, symbol: 'Sc', name: 'スカンジウム', id: 'E21' }, { num: 22, symbol: 'Ti', name: 'チタン', id: 'E22' },
+            { num: 23, symbol: 'V', name: 'バナジウム', id: 'E23' }, { num: 24, symbol: 'Cr', name: 'クロム', id: 'E24' }, { num: 25, symbol: 'Mn', name: 'マンガン', id: 'E25' }, { num: 26, symbol: 'Fe', name: '鉄', id: 'E26' },
+            { num: 27, symbol: 'Co', name: 'コバルト', id: 'E27' }, { num: 28, symbol: 'Ni', name: 'ニッケル', id: 'E28' }, { num: 29, symbol: 'Cu', name: '銅', id: 'E29' }, { num: 30, symbol: 'Zn', name: '亜鉛', id: 'E30' },
+            { num: 31, symbol: 'Ga', name: 'ガリウム', id: 'E31' }, { num: 32, symbol: 'Ge', name: 'ゲルマニウム', id: 'E32' }, { num: 33, symbol: 'As', name: 'ヒ素', id: 'E33' }, { num: 34, symbol: 'Se', name: 'セレン', id: 'E34' },
+            { num: 35, symbol: 'Br', name: '臭素', id: 'E35' }, { num: 36, symbol: 'Kr', name: 'クリプトン', id: 'E36' },
+
+            { num: 37, symbol: 'Rb', name: 'ルビジウム', id: 'E37' }, { num: 38, symbol: 'Sr', name: 'ストロンチウム', id: 'E38' }, { num: 39, symbol: 'Y', name: 'イットリウム', id: 'E39' }, { num: 40, symbol: 'Zr', name: 'ジルコニウム', id: 'E40' },
+            { num: 41, symbol: 'Nb', name: 'ニオブ', id: 'E41' }, { num: 42, symbol: 'Mo', name: 'モリブデン', id: 'E42' }, { num: 43, symbol: 'Tc', name: 'テクネチウム', id: 'E43' }, { num: 44, symbol: 'Ru', name: 'ルテニウム', id: 'E44' },
+            { num: 45, symbol: 'Rh', name: 'ロジウム', id: 'E45' }, { num: 46, symbol: 'Pd', name: 'パラジウム', id: 'E46' }, { num: 47, symbol: 'Ag', name: '銀', id: 'E47' }, { num: 48, symbol: 'Cd', name: 'カドミウム', id: 'E48' },
+            { num: 49, symbol: 'In', name: 'インジウム', id: 'E49' }, { num: 50, symbol: 'Sn', name: 'スズ', id: 'E50' }, { num: 51, symbol: 'Sb', name: 'アンチモン', id: 'E51' }, { num: 52, symbol: 'Te', name: 'テルル', id: 'E52' },
+            { num: 53, symbol: 'I', name: 'ヨウ素', id: 'E53' }, { num: 54, symbol: 'Xe', name: 'キセノン', id: 'E54' },
+
+            { num: 55, symbol: 'Cs', name: 'セシウム', id: 'E55' }, { num: 56, symbol: 'Ba', name: 'バリウム', id: 'E56' }, 
+            { num: 57, symbol: 'La', name: 'ランタン', id: 'E57_L' },
+            { num: 58, symbol: 'Ce', name: 'セリウム', id: 'E58' }, { num: 59, symbol: 'Pr', name: 'プラセオジム', id: 'E59' }, { num: 60, symbol: 'Nd', name: 'ネオジム', id: 'E60' }, { num: 61, symbol: 'Pm', name: 'プロメチウム', id: 'E61' }, 
+            { num: 62, symbol: 'Sm', name: 'サマリウム', id: 'E62' }, { num: 63, symbol: 'Eu', name: 'ユウロピウム', id: 'E63' }, { num: 64, symbol: 'Gd', name: 'ガドリニウム', id: 'E64' }, { num: 65, symbol: 'Tb', name: 'テルビウム', id: 'E65' }, 
+            { num: 66, symbol: 'Dy', name: 'ジスプロシウム', id: 'E66' }, { num: 67, symbol: 'Ho', name: 'ホルミウム', id: 'E67' }, { num: 68, symbol: 'Er', name: 'エルビウム', id: 'E68' }, { num: 69, symbol: 'Tm', name: 'ツリウム', id: 'E69' }, 
+            { num: 70, symbol: 'Yb', name: 'イッテルビウム', id: 'E70' }, { num: 71, symbol: 'Lu', name: 'ルテチウム', id: 'E71' },
+            { num: 72, symbol: 'Hf', name: 'ハフニウム', id: 'E72' }, { num: 73, symbol: 'Ta', name: 'タンタル', id: 'E73' }, { num: 74, symbol: 'W', name: 'タングステン', id: 'E74' }, { num: 75, symbol: 'Re', name: 'レニウム', id: 'E75' },
+            { num: 76, symbol: 'Os', name: 'オスミウム', id: 'E76' }, { num: 77, symbol: 'Ir', name: 'イリジウム', id: 'E77' }, { num: 78, symbol: 'Pt', name: '白金', id: 'E78' }, { num: 79, symbol: 'Au', name: '金', id: 'E79' },
+            { num: 80, symbol: 'Hg', name: '水銀', id: 'E80' }, { num: 81, symbol: 'Tl', name: 'タリウム', id: 'E81' }, { num: 82, symbol: 'Pb', name: '鉛', id: 'E82' }, { num: 83, symbol: 'Bi', name: 'ビスマス', id: 'E83' },
+            { num: 84, symbol: 'Po', name: 'ポロニウム', id: 'E84' }, { num: 85, symbol: 'At', name: 'アスタチン', id: 'E85' }, { num: 86, symbol: 'Rn', name: 'ラドン', id: 'E86' },
+
+            { num: 87, symbol: 'Fr', name: 'フランシウム', id: 'E87' }, { num: 88, symbol: 'Ra', name: 'ラジウム', id: 'E88' }, 
+            { num: 89, symbol: 'Ac', name: 'アクチニウム', id: 'E89_A' },
+            { num: 90, symbol: 'Th', name: 'トリウム', id: 'E90' }, { num: 91, symbol: 'Pa', name: 'プロトアクチニウム', id: 'E91' }, { num: 92, symbol: 'U', name: 'ウラン', id: 'E92' }, { num: 93, symbol: 'Np', name: 'ネプツニウム', id: 'E93' }, 
+            { num: 94, symbol: 'Pu', name: 'プルトニウム', id: 'E94' }, { num: 95, symbol: 'Am', name: 'アメリシウム', id: 'E95' }, { num: 96, symbol: 'Cm', name: 'キュリウム', id: 'E96' }, { num: 97, symbol: 'Bk', name: 'バークリウム', id: 'E97' }, 
+            { num: 98, symbol: 'Cf', name: 'カリホルニウム', id: 'E98' }, { num: 99, symbol: 'Es', name: 'アインスタイニウム', id: 'E99' }, { num: 100, symbol: 'Fm', name: 'フェルミウム', id: 'E100' }, { num: 101, symbol: 'Md', name: 'メンデレビウム', id: 'E101' }, 
+            { num: 102, symbol: 'No', name: 'ノーベリウム', id: 'E102' }, { num: 103, symbol: 'Lr', name: 'ローレンシウム', id: 'E103' },
+            { num: 104, symbol: 'Rf', name: 'ラザホージウム', id: 'E104' }, { num: 105, symbol: 'Db', name: 'ドブニウム', id: 'E105' }, { num: 106, symbol: 'Sg', name: 'シーボーギウム', id: 'E106' }, { num: 107, symbol: 'Bh', name: 'ボーリウム', id: 'E107' },
+            { num: 108, symbol: 'Hs', name: 'ハッシウム', id: 'E108' }, { num: 109, symbol: 'Mt', name: 'マイトネリウム', id: 'E109' }, { num: 110, symbol: 'Ds', name: 'ダームスタチウム', id: 'E110' }, { num: 111, symbol: 'Rg', name: 'レントゲニウム', id: 'E111' },
+            { num: 112, symbol: 'Cn', name: 'コペルニシウム', id: 'E112' }, { num: 113, symbol: 'Nh', name: 'ニホニウム', id: 'E113' }, { num: 114, symbol: 'Fl', name: 'フレロビウム', id: 'E114' }, { num: 115, symbol: 'Mc', name: 'モスコビウム', id: 'E115' },
+            { num: 116, symbol: 'Lv', name: 'リバモリウム', id: 'E116' }, { num: 117, symbol: 'Ts', name: 'テネシン', id: 'E117' }, { num: 118, symbol: 'Og', name: 'オガネソン', id: 'E118' }
+        ];
+
+        const TIME_LIMIT = 15; // 制限時間（秒）
+        let currentQuestion = null;
+        let selectedCellId = null; 
+        let isWaiting = false;
+        let isGameStarted = false; // ゲームの状態を管理するフラグ
+
+        let correctCount = 0;
+        let incorrectCount = 0;
+        
+        let timer = TIME_LIMIT;
+        let countdownInterval = null;
+
+        const startScreenEl = document.getElementById('start-screen');
+        const mainQuizWrapperEl = document.getElementById('main-quiz-wrapper');
+        const startButtonEl = document.getElementById('start-button');
+
+        const instructionEl = document.getElementById('instruction');
+        const currentSymbolEl = document.getElementById('current-symbol');
+        const symbolEl = document.getElementById('question-symbol');
+        const timeLeftEl = document.getElementById('time-left'); 
+        const feedbackEl = document.getElementById('feedback');
+        const nameInput = document.getElementById('name-input');
+        const checkNameButton = document.getElementById('check-name-button');
+        const cells = document.querySelectorAll('.element-cell, .lan-act-cell');
+
+        const correctCountEl = document.getElementById('correct-count'); 
+        const incorrectCountEl = document.getElementById('incorrect-count'); 
+
+        const resultOverlayEl = document.getElementById('result-overlay');
+        const resultOverlayTextEl = resultOverlayEl.querySelector('p');
+
+        // 長音符「ー」を統一する正規化関数
+        const normalizeName = (name) => {
+            return name.trim().toLowerCase().replace(/[ 　]/g, '').replace(/ー/g, 'ー');
+        };
+
+        function updateScoreBoard() {
+            correctCountEl.textContent = correctCount;
+            incorrectCountEl.textContent = incorrectCount;
+        }
+
+        function stopTimer() {
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+        }
+
+        function timeExpired() {
+            if (isWaiting) return;
+            isWaiting = true;
+            stopTimer(); // タイマー停止
+            incorrectCount++;
+
+            const targetCell = document.getElementById(currentQuestion.id);
+
+            feedbackEl.textContent = 'タイムアップ';
+            feedbackEl.className = 'incorrect';
+
+            // 正解のマスに結果を表示 (不正解の印)
+            targetCell.classList.remove('correct-cell', 'correct-symbol');
+            // 背景色を緑 (incorrect-cell) に設定し、文字色を赤 (incorrect-symbol) に設定
+            targetCell.classList.add('incorrect-cell', 'incorrect-symbol'); 
+            targetCell.innerHTML = currentQuestion.symbol;
+
+            // 選択されていたセルをリセット
+            document.querySelectorAll('.selected-cell').forEach(cell => {
+                cell.classList.remove('selected-cell');
+            });
+            selectedCellId = null;
+
+            resultOverlayEl.classList.add('show-incorrect');
+            resultOverlayEl.classList.remove('show-correct');
+            resultOverlayTextEl.textContent = '✕';
+            resultOverlayEl.style.display = 'flex';
+            checkNameButton.disabled = true;
+
+            updateScoreBoard();
+
+            // 1秒後に次の問題へ
+            setTimeout(() => {
+                resultOverlayEl.style.display = 'none';
+                isWaiting = false;
+                setupQuiz();
+            }, 700); 
+        }
+
+        function startTimer() {
+            stopTimer();
+            timer = TIME_LIMIT;
+            timeLeftEl.textContent = timer;
+            timeLeftEl.classList.remove('time-critical');
+
+            countdownInterval = setInterval(() => {
+                timer--;
+                timeLeftEl.textContent = timer;
+
+                if (timer <= 5) {
+                    timeLeftEl.classList.add('time-critical');
+                } else {
+                    timeLeftEl.classList.remove('time-critical');
+                }
+
+                if (timer <= 0) {
+                    timeExpired();
+                }
+            }, 1000);
+        }
+
+        function setupQuiz() {
+            if (isWaiting) return;
+            stopTimer(); // 前の問題のタイマーを停止
+
+            // クイズ画面を表示
+            mainQuizWrapperEl.style.display = 'flex'; 
+
+            feedbackEl.textContent = '';
+            feedbackEl.className = '';
+            nameInput.value = '';
+            selectedCellId = null; 
+            checkNameButton.disabled = false;
+            
+            cells.forEach(cell => {
+                cell.classList.remove('selected-cell');
+            });
+
+            const availableElements = elements.filter(el => 
+                document.getElementById(el.id) !== null && 
+                !document.getElementById(el.id).classList.contains('correct-cell') && 
+                !document.getElementById(el.id).classList.contains('incorrect-cell')
+            );
+            
+            if (availableElements.length === 0) {
+                symbolEl.textContent = 'FIN';
+                instructionEl.textContent = '全ての元素を解答しました！周期表が埋まりました。お疲れ様でした！';
+                checkNameButton.disabled = true;
+                stopTimer();
+                isGameStarted = false; // ゲーム終了
+                return;
+            }
+
+            const randomIndex = Math.floor(Math.random() * availableElements.length);
+            currentQuestion = availableElements[randomIndex];
+
+            symbolEl.textContent = currentQuestion.symbol;
+            currentSymbolEl.textContent = currentQuestion.symbol; 
+            instructionEl.textContent = `元素名を入力し、対応するマスをクリックした後、決定ボタンを押してください。`;
+            nameInput.focus();
+            
+            updateScoreBoard(); 
+            startTimer(); // 新しい問題でタイマーを開始
+        }
+        
+        // スタートボタンが押されたときにゲームを開始する関数 (修正版)
+        function startGame() {
+            if (isGameStarted) return; // 既に開始している場合は何もしない
+            isGameStarted = true;
+            startScreenEl.style.display = 'none';
+            setupQuiz(); // 即座にクイズ開始
+        }
+
+        function handleCellClick(clickedId) {
+            if (isWaiting) return;
+            
+            const clickedCell = document.getElementById(clickedId);
+            // 既に解答済みのマスはクリックを無視
+            if (clickedCell.classList.contains('correct-cell') || clickedCell.classList.contains('incorrect-cell')) {
+                return;
+            }
+
+            document.querySelectorAll('.selected-cell').forEach(cell => {
+                cell.classList.remove('selected-cell');
+            });
+
+            clickedCell.classList.add('selected-cell');
+            selectedCellId = clickedId;
+        }
+
+        function checkAnswer() {
+            if (isWaiting) return;
+            stopTimer(); // 回答ボタンが押されたらタイマーを停止
+            
+            isWaiting = true;
+            checkNameButton.disabled = true;
+
+            const userInputName = normalizeName(nameInput.value); 
+            const correctName = normalizeName(currentQuestion.name);
+
+            const isNameCorrect = (userInputName === correctName);
+            const isLocationCorrect = (selectedCellId === currentQuestion.id);
+            const targetCell = document.getElementById(currentQuestion.id);
+            
+            // 選択状態を解除
+            document.querySelectorAll('.selected-cell').forEach(cell => {
+                cell.classList.remove('selected-cell');
+            });
+
+
+            if (isNameCorrect && isLocationCorrect) {
+                correctCount++; 
+                feedbackEl.textContent = `正解`;
+                feedbackEl.className = 'correct';
+                
+                targetCell.classList.remove('incorrect-cell', 'incorrect-symbol');
+                // 正解時のクラスを付与 (背景色: 緑, 文字色: 青)
+                targetCell.classList.add('correct-cell', 'correct-symbol');
+                targetCell.innerHTML = currentQuestion.symbol;
+
+                resultOverlayEl.classList.add('show-correct');
+                resultOverlayEl.classList.remove('show-incorrect');
+                resultOverlayTextEl.textContent = '〇';
+                resultOverlayEl.style.display = 'flex';
+
+            } else {
+                // どちらかまたは両方が不正解
+                incorrectCount++; 
+                
+                let message = '不正解';
+                
+                // 正解すべきマスに不正解の印（背景色: 緑, 文字色: 赤）
+                targetCell.classList.remove('correct-cell', 'correct-symbol');
+                targetCell.classList.add('incorrect-cell', 'incorrect-symbol');
+                targetCell.innerHTML = currentQuestion.symbol;
+
+                feedbackEl.textContent = message + ` 正解すべきマスに結果が示されました。`;
+                feedbackEl.className = 'incorrect';
+
+                // 誤ってクリックされたマスをリセット
+                const selectedCell = selectedCellId ? document.getElementById(selectedCellId) : null;
+                if (selectedCell && selectedCell.id !== targetCell.id) {
+                    selectedCell.classList.remove('incorrect-cell'); 
+                    selectedCell.innerHTML = '';
+                }
+
+                resultOverlayEl.classList.add('show-incorrect');
+                resultOverlayEl.classList.remove('show-correct');
+                resultOverlayTextEl.textContent = '✕';
+                resultOverlayEl.style.display = 'flex';
+            }
+            
+            updateScoreBoard(); 
+
+            // 1秒後に次の問題へ
+            setTimeout(() => {
+                resultOverlayEl.style.display = 'none';
+
+                isWaiting = false;
+                setupQuiz();
+            }, 700); 
+        }
+        
+
+        function attachEventHandlers() {
+            startButtonEl.addEventListener('click', startGame); // スタートボタンのイベントを追加
+            checkNameButton.addEventListener('click', checkAnswer);
+            
+            // エンターキーで回答をチェック
+            nameInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    // 入力フィールドにフォーカスがあるときだけ、Enterで回答チェック
+                    if (document.activeElement === nameInput || document.activeElement === checkNameButton) {
+                        e.preventDefault(); // Enterキーによるフォーム送信を防ぐ
+                        checkAnswer();
+                    }
+                }
+            });
+
+            // スペースキーでゲームスタート
+            document.addEventListener('keyup', (e) => {
+                // スペースキーが押され、かつゲームが開始されていない場合
+                if (e.code === 'Space' && !isGameStarted && startScreenEl.style.display !== 'none') {
+                    e.preventDefault(); // スペースキーによるスクロールなどを防ぐ
+                    startGame();
+                }
+            });
+
+            cells.forEach(cell => {
+                cell.addEventListener('click', () => handleCellClick(cell.id));
+            });
+        }
+
+        window.onload = () => {
+            attachEventHandlers();
+            // 初期状態ではスタート画面が表示され、クイズは非表示のまま
+        };
+    </script>
+</body>
+</html>
